@@ -1,0 +1,7 @@
+{
+  "name": "juan-etinger-advisory-dashboard",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Secure weekly portfolio reporting dashboard"
+}
