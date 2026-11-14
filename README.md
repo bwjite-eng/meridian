@@ -1,173 +1,144 @@
 # Juan Etinger Advisory — Professional Investment Reporting
 
-A mobile-responsive investment reporting dashboard rebuilt from the supplied project. It preserves the original single-page dashboard, Supabase sign-in, client records, weekly report history, editing/deletion, CSV and JSON export/restore, print-to-PDF, and prepared email summaries.
+A mobile-responsive, advisor-operated investment reporting dashboard rebuilt from the supplied project and adapted for **Vercel Node.js Functions**. The existing single-page dashboard, Supabase sign-in, client records, weekly report history, editing/deletion, CSV and JSON export/restore, browser print-to-PDF, and prepared email summaries are retained.
 
-## What is included
+## Included features
 
 - Charcoal, warm-gold and ivory responsive interface.
-- Supabase Auth + Postgres storage; financial records are not stored in browser localStorage.
-- Multiple advisor-managed client profiles, each with name, email, investment start date and initial investment. Current portfolio value is derived from the latest saved weekly valuation.
-- Client-specific weekly periods anchored to that client's start date, with Sunday reporting dates.
-- Manual, verified entry of beginning value, contributions, withdrawals and ending value; editable/deletable historical reports.
-- Cash-flow-adjusted weekly gain/loss and a **Modified Dietz estimate** for weekly return. Because the existing weekly record model stores aggregate contributions/withdrawals without transaction dates or intra-period valuations, it cannot calculate exact time-weighted return. The estimate assumes net cash flows occur at mid-period and is labelled accordingly. Do not present it as exact TWR.
-- Four TradingView advanced charts: AAPL, QQQ, SPY and IXIC. The module script is included once; TradingView controls/branding remain visible. The widget timeframe can be set to 1W where supported; chart history may cover more than one week.
-- BTC, ETH and SOL price, 24-hour percentage change, market capitalization and provider timestamp from CoinGecko Demo API. The key is read only by the Netlify server function.
-- Browser print dialog for PDF, CSV export, JSON backup/restore, copyable email summary, and opening the user's email app. No email is sent automatically.
-- Manual report writing and automatic financial calculations. No OpenAI or Finnhub integration is included.
+- Supabase Auth + Postgres storage with row-level security; client financial records are not stored in browser localStorage.
+- Multiple advisor-managed client profiles, investment start dates and initial investments.
+- Client-specific weekly reporting periods with Sunday reporting dates.
+- Manual, verified beginning/ending portfolio values, contributions, withdrawals and commentary; historical reports can be edited/deleted.
+- Weekly gain/loss and a **Modified Dietz estimate**. Aggregate cash flows are assumed to occur mid-period. This is not exact time-weighted return (TWR).
+- TradingView advanced charts for AAPL, QQQ, SPY and IXIC. The script is included once and TradingView branding remains visible. Set the 1W interval in the widget where supported; chart history may cover longer periods.
+- CoinGecko Demo API data for BTC, ETH and SOL: USD price, 24-hour change, market cap and provider timestamp where available.
+- Browser print-to-PDF, CSV export, JSON backup/restore, copyable email summary and opening the user's email application. No email is sent automatically.
+- Manual report commentary and financial calculations. No OpenAI or Finnhub dependency.
 
-## Existing project inspection and changes
+## Project structure
 
-The uploaded project was a static HTML/JavaScript dashboard using Supabase, with Vercel-style API routes. It already contained client/report CRUD, weekly report periods, charting, CSV/JSON tools and print/email output. Its market data depended on Finnhub and its optional drafting endpoint depended on OpenAI. The prior performance formula was a simple cash-flow adjustment and the original database schema did not store initial investment.
-
-This rebuild keeps the useful single-page dashboard and Supabase structure, removes the OpenAI/Finnhub endpoints and Vercel configuration, adds the four requested TradingView charts, adds a server-side CoinGecko function, adds the initial investment field and improves the return methodology label. Hosting is configured for Netlify Free, whose published plan supports commercial projects subject to monthly usage limits. The project is an advisor workspace, not a client-facing portal.
-
-## Free services and limitations
-
-- **Supabase Free:** authentication and Postgres database. Free-plan limits, pausing, backups and availability can change; review the current Supabase plan details before storing business-critical records.
-- **CoinGecko Demo API:** create a free Demo API key and use it only as `COINGECKO_API_KEY` in Netlify environment variables. Demo quotas and endpoint permissions apply.
-- **TradingView widgets:** third-party hosted widgets; they may load external resources and are subject to TradingView's widget terms, branding and market-data availability.
-- **Netlify Free:** commercial projects are allowed according to Netlify's Free-plan announcement, but there is a 300-credit monthly hard limit on the current credit-based plan. The site/functions can pause when the limit is reached. Check the current terms and pricing before launch.
-- No paid OpenAI or Finnhub dependency. No paid API is required by this implementation.
+```text
+api/
+  config.js       # Vercel function: returns Supabase URL + public publishable/anon key
+  crypto.js       # Vercel function: authenticated CoinGecko proxy
+lib/
+  auth.js         # Validates Supabase access tokens server-side
+supabase/
+  schema.sql      # Tables, indexes, RLS and ownership trigger
+index.html        # Responsive dashboard
+vercel.json       # Security response headers
+.env.example      # Placeholder environment variables only
+```
 
 ## 1. Supabase setup
 
-1. Create a project at <https://supabase.com> on the Free plan.
-2. Open **SQL Editor → New query**.
-3. Paste and run the complete `supabase/schema.sql` file.
-4. Open **Project Settings → API** (or API Keys) and copy the Project URL and publishable/anon key. Never use the `service_role` key in the browser or in `SUPABASE_ANON_KEY`.
-5. In **Authentication → Providers**, enable Email. Create the advisor account from the Supabase dashboard / user management. For a private advisor workspace, disable public sign-ups after creating the account.
-6. Configure the allowed site URL and redirect URLs to your Netlify site URL.
-7. MFA is strongly recommended for the advisor account.
+1. Create a Supabase project on a plan appropriate for your use.
+2. Run the complete `supabase/schema.sql` in Supabase SQL Editor.
+3. Copy the Project URL and publishable/anon key from Project Settings / API Keys.
+4. Enable Email authentication and create the advisor account.
+5. Disable public sign-ups after creating the advisor account if this is an advisor-only workspace.
+6. In Supabase Authentication URL Configuration, set the production Site URL to your Vercel deployment URL and add the required Vercel preview URLs if you use preview deployments.
 
-The SQL enables RLS on both client and report tables. Rows are scoped to `auth.uid()`, and a trigger prevents a report being linked to a client belonging to another advisor account. The frontend uses only the public anon/publishable key; RLS is the security boundary.
+The browser receives only the Supabase publishable/anon key. Row-level security is the database security boundary. Never put a service-role or secret key in the browser or in `SUPABASE_ANON_KEY`.
 
-## 2. CoinGecko API setup
+## 2. CoinGecko setup
 
 1. Create a free CoinGecko Demo account at <https://www.coingecko.com/en/api>.
 2. Generate a Demo API key.
-3. Do **not** paste it into `index.html`, browser JavaScript, GitHub, or chat.
-4. Add it privately in Netlify as `COINGECKO_API_KEY`.
+3. Add it only as the Vercel environment variable `COINGECKO_API_KEY`.
 
-The function requests only Bitcoin, Ethereum and Solana in USD. It has a short in-memory cache, a per-instance request throttle, timeout handling and stale-cache fallback. Serverless instances can scale independently, so this is basic protection, not a globally coordinated quota system. CoinGecko's own rate limits still apply.
+The key is read only by `api/crypto.js`; it is not embedded in the dashboard HTML. The endpoint checks the Supabase bearer token before requesting market data. It includes a short in-memory cache, per-instance request throttling, timeout handling and stale-cache fallback. Serverless instances can scale independently, so these controls are not a globally coordinated quota system; CoinGecko's own limits still apply.
 
-## 3. Configure environment variables
+## 3. Vercel environment variables
 
-Copy `.env.example` as a reference. For Netlify production, add these in **Site configuration → Environment variables**:
+In Vercel open **Project → Settings → Environment Variables** and create these three variables:
 
-| Variable | Value | Exposure |
+| Name | Value | Notes |
 |---|---|---|
-| `SUPABASE_URL` | Your Supabase project URL | Used by config endpoint |
-| `SUPABASE_ANON_KEY` | Supabase publishable/anon key | Public key; protected by Auth + RLS |
-| `COINGECKO_API_KEY` | CoinGecko Demo key | Server-side secret only |
+| `SUPABASE_URL` | Your Supabase Project URL | Example: `https://project-ref.supabase.co` |
+| `SUPABASE_ANON_KEY` | Supabase publishable key or legacy anon key | Public client key; RLS protects data |
+| `COINGECKO_API_KEY` | Your CoinGecko Demo API key | Server-side secret; do not prefix with `NEXT_PUBLIC_` |
 
-Never set the Supabase service-role key here. Never commit `.env` files. `.gitignore` excludes `.env*` except `.env.example`.
+Select Production, Preview and Development as needed. Save, then redeploy because environment-variable changes apply to new deployments. Do not create or use a Supabase `service_role` key for this app.
 
-## 4. Run locally
+## 4. Deploy to Vercel
 
-Requires Node.js 20 or newer and npm.
+1. Create a **private** GitHub repository. Upload the contents of this project folder (the folder containing `index.html`, `api/`, `lib/` and `vercel.json`), not the ZIP file itself.
+2. In <https://vercel.com>, choose **Add New → Project** and import the repository.
+3. Framework Preset: **Other**.
+4. Root Directory: `./` (or the subfolder containing this project if your repository has an extra parent folder).
+5. Build Command: leave blank; Output Directory: leave blank; Install Command: leave blank (no build step or runtime package dependency is required).
+6. Add the three environment variables above.
+7. Deploy. Vercel automatically detects files under `api/` as Node.js Functions and serves `index.html` as the static site.
+8. Add the deployed Vercel URL to Supabase Authentication URL Configuration, then redeploy if you changed environment variables.
+9. Sign in and test creating a test client, saving/editing/deleting a test report, PDF print, CSV, JSON backup/restore, email preparation and crypto refresh.
 
-```bash
-npm install
-cp .env.example .env
-# Edit .env privately with your own values
-npm run dev
-```
+## 5. Run locally with Android Termux
 
-Netlify CLI loads `.env` for local functions. Open the local URL printed by Netlify CLI (normally `http://localhost:8888`). Do not upload `.env` to GitHub.
-
-## 5. Android Termux setup
-
-1. Install Termux from the official F-Droid/GitHub distribution (avoid outdated Play Store builds).
-2. In Termux run:
+Requires Node.js 20+ and npm. Install the Vercel CLI globally:
 
 ```bash
 pkg update && pkg upgrade -y
 pkg install nodejs-lts git unzip nano -y
-```
-
-3. Move the ZIP into Termux storage (if needed):
-
-```bash
+npm install -g vercel
 termux-setup-storage
 mkdir -p ~/projects/juan-etinger
-cp ~/storage/downloads/Juan_Etinger_Advisory_Dashboard_Updated.zip ~/projects/juan-etinger/
+cp ~/storage/downloads/Juan_Etinger_Advisory_Dashboard_Vercel.zip ~/projects/juan-etinger/
 cd ~/projects/juan-etinger
-unzip Juan_Etinger_Advisory_Dashboard_Updated.zip
+unzip Juan_Etinger_Advisory_Dashboard_Vercel.zip
 cd juan-etinger-dashboard
 ```
 
-4. Install dependencies and configure environment:
+Create a private local environment file:
 
 ```bash
-npm install
 cp .env.example .env
 nano .env
 ```
 
-5. Enter the Supabase URL, Supabase anon/publishable key and CoinGecko Demo key in `nano`. Save with **Ctrl+O**, Enter, then **Ctrl+X**. Keep this file private.
-6. Start the local site:
+Enter your real values in `.env` (never paste them into chat or commit them to GitHub):
 
-```bash
-npm run dev
+```env
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+COINGECKO_API_KEY=YOUR_COINGECKO_DEMO_API_KEY
 ```
 
-7. Open the localhost URL shown by Netlify CLI in your Android browser. The API endpoints require a valid Supabase advisor session.
+Then run:
 
-If the Netlify CLI installation is too large or unsupported on the device, use Termux to edit/test the source and deploy from GitHub using the Netlify web dashboard instead.
+```bash
+npm run check
+vercel dev
+```
 
-## 6. GitHub and Netlify deployment
+The Vercel CLI may ask you to log in/link a project. For local-only testing, answer its prompts as appropriate; the local server URL is printed in Termux. If you prefer not to link the production project, use Vercel CLI's local development mode and keep `.env` private.
 
-1. Create a **private** GitHub repository. Do not put client records or `.env` in the repository.
-2. Upload the contents of `juan-etinger-dashboard/` (not the ZIP file itself) and commit to the `main` branch.
-3. Sign in at <https://app.netlify.com>, choose **Add new project → Import an existing project**, and connect the repository.
-4. Set the base directory to the project root if the repository contains the project folder. Publish directory is `.`; functions directory is `netlify/functions` (already set in `netlify.toml`). No build command is required.
-5. Add `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `COINGECKO_API_KEY` under Site configuration → Environment variables.
-6. Deploy. Copy the Netlify site URL and add it to Supabase Auth's Site URL and redirect URL allowlist.
-7. Re-deploy after changing environment variables.
-8. Sign in with the advisor account, create a test client, save a test report, edit/delete it, test PDF print, CSV, JSON backup/restore, email draft and crypto refresh.
-
-Netlify Free is currently described as usable for commercial projects, with a 300-credit monthly hard limit. If usage exceeds the limit, projects may pause until the next cycle. Confirm the current plan/terms in your account before depending on it for live client reporting.
-
-## 7. Using the dashboard
-
-1. Sign in as the advisor.
-2. Add each client. Set their investment start date and initial investment, then save client details.
-3. Select a client and generate weekly periods through the desired Sunday/reporting date.
-4. Select a period, enter verified beginning/ending portfolio values and actual contributions/withdrawals, then write commentary and optional report sections manually.
-5. Save. Select a historical report from the report selector to edit it; use Delete in the history table to remove one.
-6. Use **Print / Save PDF** to preview the browser print layout and choose Save as PDF. Use CSV or JSON backup for exports. JSON restore imports report rows into the currently selected client; it does not create client profiles.
-7. Email summary prepares a draft in the dashboard. Copy it or open your email app; nothing is sent automatically.
-
-Weekly reports are **not fabricated or silently auto-populated**. A report period can be generated for each Sunday, but an advisor must enter/verify portfolio valuations and cash flows before saving. This is necessary because the system cannot know a client's portfolio value without a trusted valuation source.
-
-## 8. Performance methodology and data caveats
+## 6. Financial methodology and data caveats
 
 - Weekly gain/loss = ending value − beginning value − contributions + withdrawals.
 - Weekly return = gain/loss ÷ (beginning value + 0.5 × (contributions − withdrawals)). This is a Modified Dietz estimate using a midpoint assumption for aggregate cash flows.
-- Exact time-weighted return requires valuations at each external cash-flow boundary or dated cash flows plus valuation data. The supplied weekly record model does not contain those details, so exact TWR is not claimed.
-- Cumulative gain/loss is the sum of recorded weekly gain/loss values. It is not a substitute for full performance attribution and may be distorted by missing weeks, incomplete history or inconsistent valuation dates.
-- Initial investment is stored on the client profile; current portfolio value is derived from the latest saved report ending value. If no report exists, current value is unavailable, not zero as a factual claim.
-- CoinGecko timestamps reflect the provider response; prices and market caps may be delayed or unavailable. USD prices are provider-reported.
-- TradingView charts may show a period longer than one week. Choose 1W interval in the chart UI if available; do not interpret the entire visible chart as a one-week-only chart.
+- Exact TWR requires valuations at external cash-flow boundaries or sufficient dated cash-flow and valuation data. The current weekly report model does not contain those details, so exact TWR is not claimed.
+- Cumulative gain/loss can be distorted by missing weeks, incomplete history or inconsistent valuation dates.
+- Current portfolio value is derived from the latest saved weekly ending valuation. If no report exists, the dashboard cannot know the current value.
+- CoinGecko prices and market caps are provider-reported and may be delayed/unavailable. Missing provider fields should remain missing, not be invented.
+- TradingView charts can show a longer history than one week. Do not describe the entire chart as a one-week-only chart.
 
-## 9. Troubleshooting
+## 7. Troubleshooting
 
-- **Database not configured:** check `SUPABASE_URL` and `SUPABASE_ANON_KEY` in Netlify and redeploy.
-- **Sign-in fails:** confirm the advisor user exists, Email provider is enabled, and password is correct.
-- **No clients/reports:** run `supabase/schema.sql`; confirm the signed-in account owns the rows; inspect browser console and Supabase logs.
-- **Crypto endpoint says not configured:** add `COINGECKO_API_KEY` in Netlify environment variables and redeploy.
-- **Crypto rate limit:** wait and retry; CoinGecko Demo quotas apply. The function cache is per serverless instance.
-- **TradingView charts blank:** check network access, content blockers, browser compatibility and TradingView service availability.
-- **PDF is blank:** use the Print / Save PDF button after selecting a report; wait for the print layout to render and choose Save as PDF.
-- **Netlify site pauses:** inspect monthly credit usage; Free has a hard limit and may pause until the next billing cycle.
+- **Dashboard says database not configured:** verify `SUPABASE_URL` and `SUPABASE_ANON_KEY` in Vercel and redeploy. Test `/api/config` on the deployed domain; it should return the Supabase URL and public key.
+- **Sign-in fails:** verify Email provider is enabled, advisor user exists, password is correct, and Supabase Auth URL settings include the deployed domain.
+- **No clients/reports:** confirm `supabase/schema.sql` ran, you are signed into the intended advisor account, and RLS policies exist. Inspect browser console and Supabase logs.
+- **Crypto returns 401:** sign in again; the endpoint requires a valid Supabase access token.
+- **Crypto returns 503:** check that `COINGECKO_API_KEY` exists in the correct Vercel environment and redeploy.
+- **Crypto returns 429/502:** check CoinGecko Demo quota/key permissions and retry after a short wait.
+- **TradingView charts blank:** check network access, content blockers, browser compatibility and TradingView availability.
+- **PDF is blank:** select a report, choose Print / Save PDF and wait for the print view to render.
 
-## 10. Production security checklist
+## 8. Security and production readiness
 
-- Use a private GitHub repository; keep `.env` and client data out of Git.
-- Disable public Supabase sign-ups and use MFA for advisor accounts.
-- Never use a Supabase service-role key in browser code.
-- Review RLS policies and database access before onboarding real clients.
-- Restrict Netlify environment-variable access to trusted administrators.
-- Set up independent, encrypted database backups and test restore procedures.
-- Add audit logging, client consent, retention/deletion policy, incident response, privacy notices and legal/compliance review before real client use.
-- This build is an advisor-operated reporting tool, not a regulated custodian, broker, portfolio accounting system or client portal. No compliance certification is implied.
+- Keep the GitHub repository private and never commit `.env`, customer data or credentials.
+- Use only the Supabase publishable/anon key in the browser. Never expose a service-role key.
+- Disable public registration for this advisor-only workspace and enable MFA where available.
+- The CoinGecko key is server-side only. `/api/crypto` validates the Supabase access token before proxying data.
+- The in-memory cache and rate limiter are per serverless instance, not global abuse prevention. For a public/high-traffic production service, add a shared rate-limit store or gateway.
+- This is an advisor-operated reporting tool, not a custodian, broker, portfolio accounting system or client-facing login portal. It is not a compliance certification. Review security, privacy, backup, retention and applicable regulatory requirements before entering real client financial information.

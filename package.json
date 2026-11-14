@@ -1,14 +1,11 @@
 {
   "name": "juan-etinger-advisory-dashboard",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
-  "description": "Juan Etinger Advisory — secure weekly investment reporting dashboard",
+  "description": "Juan Etinger Advisory — secure weekly investment reporting",
   "scripts": {
-    "dev": "netlify dev",
-    "check": "node --check netlify/functions/crypto.mjs && node --check netlify/functions/config.mjs && node --check lib/auth.js && node scripts/check-inline.mjs"
-  },
-  "devDependencies": {
-    "netlify-cli": "^23.0.0"
+    "dev": "vercel dev",
+    "check": "node --check api/config.js && node --check api/crypto.js && node --check lib/auth.js && node scripts/check-inline.mjs"
   }
 }

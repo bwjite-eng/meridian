@@ -1,0 +1,17 @@
+// Vercel Node.js Function: public Supabase project configuration.
+// The publishable/anon key is designed for browser use; database access is
+// protected by Supabase Auth and row-level security policies.
+export default function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method not allowed.' });
+  }
+  const supabaseUrl = process.env.SUPABASE_URL || '';
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return res.status(503).json({ error: 'Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY to the Vercel environment variables.' });
+  }
+  return res.status(200).json({ supabaseUrl, supabaseAnonKey });
+}
